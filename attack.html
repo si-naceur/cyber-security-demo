@@ -1,0 +1,1487 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Secure Portal — Login</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;700&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #050508;
+    --surface: #0d0d14;
+    --surface2: #12121e;
+    --border: #1e1e30;
+    --accent: #00ff88;
+    --accent2: #ff3c3c;
+    --accent3: #00c8ff;
+    --warn: #ffaa00;
+    --text: #e8e8f0;
+    --muted: #555570;
+    --font-mono: 'JetBrains Mono', monospace;
+    --font-display: 'Syne', sans-serif;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-mono);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ─── SCANLINE OVERLAY ─── */
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,0.04) 2px, rgba(0,0,0,0.04) 4px);
+    pointer-events: none;
+    z-index: 9999;
+  }
+
+  /* ─── NOISE TEXTURE ─── */
+  body::after {
+    content: '';
+    position: fixed; inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.03'/%3E%3C/svg%3E");
+    opacity: 0.4;
+    pointer-events: none;
+    z-index: 9998;
+  }
+
+  /* ─── SCREENS ─── */
+  .screen { display: none; min-height: 100vh; position: relative; }
+  .screen.active { display: flex; }
+
+  /* ─── MATRIX RAIN CANVAS ─── */
+  #matrixCanvas {
+    position: fixed; inset: 0;
+    opacity: 0.04;
+    z-index: 0;
+    pointer-events: none;
+  }
+
+  /* ═══════════════════════════════
+     SCREEN 1 — PHISHING LOGIN
+  ═══════════════════════════════ */
+  #screen-login {
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 2rem;
+    background: radial-gradient(ellipse at 50% 0%, #0a0a1a 0%, var(--bg) 70%);
+  }
+
+  .login-card {
+    width: 100%;
+    max-width: 420px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 2.5rem;
+    position: relative;
+    z-index: 10;
+    box-shadow: 0 0 60px rgba(0,255,136,0.04), 0 0 120px rgba(0,0,0,0.8);
+    animation: slideUp 0.6s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  @keyframes slideUp {
+    from { opacity: 0; transform: translateY(24px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  .login-logo {
+    display: flex; align-items: center; gap: 10px;
+    margin-bottom: 2rem;
+  }
+  .login-logo-icon {
+    width: 36px; height: 36px;
+    background: linear-gradient(135deg, var(--accent), var(--accent3));
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px;
+  }
+  .login-logo-text {
+    font-family: var(--font-display);
+    font-weight: 800;
+    font-size: 1.2rem;
+    letter-spacing: -0.5px;
+  }
+  .login-logo-sub { font-size: 0.65rem; color: var(--muted); letter-spacing: 2px; text-transform: uppercase; }
+
+  .login-title {
+    font-family: var(--font-display);
+    font-size: 1.5rem;
+    font-weight: 700;
+    margin-bottom: 0.3rem;
+  }
+  .login-subtitle { font-size: 0.78rem; color: var(--muted); margin-bottom: 1.8rem; }
+
+  .field { margin-bottom: 1rem; }
+  .field label { display: block; font-size: 0.72rem; color: var(--muted); margin-bottom: 0.4rem; letter-spacing: 1px; text-transform: uppercase; }
+  .field input {
+    width: 100%;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 0.75rem 1rem;
+    color: var(--text);
+    font-family: var(--font-mono);
+    font-size: 0.88rem;
+    transition: border-color 0.2s, box-shadow 0.2s;
+    outline: none;
+  }
+  .field input:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px rgba(0,255,136,0.08);
+  }
+  .field input::placeholder { color: var(--muted); }
+
+  .field-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.4rem; }
+  .field-link { font-size: 0.72rem; color: var(--accent3); text-decoration: none; }
+  .field-link:hover { text-decoration: underline; }
+
+  .btn-primary {
+    width: 100%;
+    padding: 0.85rem;
+    background: var(--accent);
+    color: #000;
+    border: none;
+    border-radius: 6px;
+    font-family: var(--font-mono);
+    font-weight: 700;
+    font-size: 0.88rem;
+    letter-spacing: 1px;
+    cursor: pointer;
+    transition: background 0.2s, transform 0.1s;
+    margin-top: 0.5rem;
+    position: relative;
+    overflow: hidden;
+  }
+  .btn-primary:hover { background: #00e07a; transform: translateY(-1px); }
+  .btn-primary:active { transform: translateY(0); }
+  .btn-primary .btn-shimmer {
+    position: absolute; inset: 0;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.15), transparent);
+    transform: translateX(-100%);
+    transition: transform 0.5s;
+  }
+  .btn-primary:hover .btn-shimmer { transform: translateX(100%); }
+
+  .login-divider { display: flex; align-items: center; gap: 1rem; margin: 1.2rem 0; }
+  .login-divider::before, .login-divider::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+  .login-divider span { font-size: 0.7rem; color: var(--muted); white-space: nowrap; }
+
+  .sso-btn {
+    width: 100%;
+    padding: 0.75rem;
+    background: transparent;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: var(--text);
+    font-family: var(--font-mono);
+    font-size: 0.83rem;
+    cursor: pointer;
+    transition: border-color 0.2s, background 0.2s;
+    display: flex; align-items: center; justify-content: center; gap: 0.5rem;
+  }
+  .sso-btn:hover { border-color: var(--muted); background: var(--surface2); }
+
+  .trust-bar {
+    display: flex; align-items: center; justify-content: center; gap: 0.5rem;
+    margin-top: 1.5rem;
+    font-size: 0.7rem;
+    color: var(--muted);
+  }
+  .trust-bar .dot { width: 5px; height: 5px; background: var(--accent); border-radius: 50%; }
+
+  .login-security-badge {
+    position: absolute;
+    top: -10px; right: 20px;
+    background: #0a1a0a;
+    border: 1px solid rgba(0,255,136,0.3);
+    border-radius: 20px;
+    padding: 3px 12px;
+    font-size: 0.65rem;
+    color: var(--accent);
+    letter-spacing: 1px;
+    display: flex; align-items: center; gap: 5px;
+  }
+  .badge-dot { width: 5px; height: 5px; background: var(--accent); border-radius: 50%; animation: pulse 2s infinite; }
+
+  @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.3; } }
+
+  /* ─── URL BAR FAKE ─── */
+  .fake-urlbar {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    height: 44px;
+    background: #1a1a24;
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center;
+    padding: 0 1rem;
+    gap: 0.6rem;
+    z-index: 100;
+    font-size: 0.75rem;
+  }
+  .urlbar-dots { display: flex; gap: 5px; }
+  .urlbar-dots span { width: 12px; height: 12px; border-radius: 50%; }
+  .urlbar-dots span:nth-child(1) { background: #ff5f57; }
+  .urlbar-dots span:nth-child(2) { background: #febc2e; }
+  .urlbar-dots span:nth-child(3) { background: #28c840; }
+  .urlbar-address {
+    flex: 1; background: #0d0d18; border: 1px solid var(--border);
+    border-radius: 6px; padding: 4px 12px;
+    color: var(--text); font-size: 0.72rem;
+    display: flex; align-items: center; gap: 0.4rem;
+    max-width: 500px; margin: 0 auto;
+  }
+  .urlbar-lock { color: var(--accent); font-size: 0.7rem; }
+  .urlbar-url { color: var(--muted); }
+  .urlbar-url span { color: var(--text); }
+
+  #screen-login { padding-top: 60px; }
+
+  /* ═══════════════════════════════
+     SCREEN 2 — TRACKING REVEAL
+  ═══════════════════════════════ */
+  #screen-tracking {
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 2rem;
+    background: var(--bg);
+  }
+
+  .terminal-window {
+    width: 100%; max-width: 680px;
+    background: #080810;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+    z-index: 10;
+    box-shadow: 0 0 80px rgba(0,255,136,0.06);
+    animation: slideUp 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+  .terminal-header {
+    background: #0f0f1a;
+    border-bottom: 1px solid var(--border);
+    padding: 0.75rem 1rem;
+    display: flex; align-items: center; gap: 0.5rem;
+    font-size: 0.72rem; color: var(--muted);
+  }
+  .terminal-header .urlbar-dots { margin-right: 0.5rem; }
+  .terminal-body { padding: 1.5rem; font-size: 0.8rem; line-height: 1.9; min-height: 300px; }
+  .t-line { display: flex; gap: 0.5rem; opacity: 0; animation: fadeIn 0.2s forwards; }
+  .t-prompt { color: var(--accent); flex-shrink: 0; }
+  .t-cmd { color: var(--accent3); }
+  .t-out { color: var(--muted); }
+  .t-val { color: var(--warn); font-weight: 500; }
+  .t-ok  { color: var(--accent); }
+  .t-err { color: var(--accent2); }
+  .t-cursor { display: inline-block; width: 8px; height: 14px; background: var(--accent); animation: blink 1s infinite; vertical-align: middle; }
+  @keyframes blink { 0%,49% { opacity: 1; } 50%,100% { opacity: 0; } }
+  @keyframes fadeIn { to { opacity: 1; } }
+
+  .data-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 1.2rem 1.5rem;
+    margin-top: 1.5rem;
+    z-index: 10;
+    width: 100%; max-width: 680px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.8rem;
+    animation: slideUp 0.5s 0.2s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+  .data-item { display: flex; flex-direction: column; gap: 2px; }
+  .data-item .d-label { font-size: 0.65rem; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; }
+  .data-item .d-val { font-size: 0.82rem; color: var(--warn); font-weight: 500; }
+
+  .btn-next {
+    margin-top: 1.5rem;
+    padding: 0.75rem 2.5rem;
+    background: var(--accent2);
+    color: #fff;
+    border: none;
+    border-radius: 6px;
+    font-family: var(--font-mono);
+    font-weight: 700;
+    font-size: 0.85rem;
+    letter-spacing: 1px;
+    cursor: pointer;
+    z-index: 10;
+    opacity: 0;
+    transition: background 0.2s, opacity 0.5s, transform 0.1s;
+  }
+  .btn-next.visible { opacity: 1; }
+  .btn-next:hover { background: #e02020; transform: translateY(-1px); }
+
+  /* ═══════════════════════════════
+     SCREEN 3 — ACCOUNT TAKEOVER
+  ═══════════════════════════════ */
+  #screen-takeover {
+    flex-direction: column;
+    background: var(--bg);
+  }
+
+  .dashboard-header {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 0 2rem;
+    height: 56px;
+    display: flex; align-items: center; justify-content: space-between;
+    flex-shrink: 0;
+    position: relative;
+    z-index: 10;
+  }
+  .dh-logo { font-family: var(--font-display); font-weight: 800; font-size: 1.1rem; display: flex; align-items: center; gap: 8px; }
+  .dh-logo-dot { width: 8px; height: 8px; background: var(--accent2); border-radius: 50%; animation: pulse 1s infinite; }
+  .dh-right { display: flex; align-items: center; gap: 1rem; }
+  .dh-status {
+    font-size: 0.7rem;
+    color: var(--accent2);
+    background: rgba(255,60,60,0.08);
+    border: 1px solid rgba(255,60,60,0.2);
+    padding: 4px 10px;
+    border-radius: 20px;
+    animation: pulse 1.5s infinite;
+  }
+  .dh-avatar { width: 30px; height: 30px; background: linear-gradient(135deg,#2a1a4a,#4a0a2a); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 0.7rem; }
+
+  .dashboard-body {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 220px 1fr;
+    overflow: hidden;
+    position: relative;
+  }
+
+  .dashboard-sidebar {
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    padding: 1.5rem 1rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+    position: relative;
+    z-index: 10;
+  }
+  .sidebar-section { font-size: 0.6rem; color: var(--muted); letter-spacing: 2px; text-transform: uppercase; margin: 0.8rem 0 0.4rem; }
+  .sidebar-item {
+    padding: 0.55rem 0.75rem;
+    border-radius: 6px;
+    font-size: 0.78rem;
+    color: var(--muted);
+    cursor: pointer;
+    transition: background 0.15s, color 0.15s;
+    display: flex; align-items: center; gap: 0.5rem;
+  }
+  .sidebar-item:hover { background: var(--surface2); color: var(--text); }
+  .sidebar-item.active { background: rgba(255,60,60,0.1); color: var(--accent2); }
+  .sidebar-item .si-icon { width: 16px; text-align: center; }
+  .sidebar-badge { margin-left: auto; background: var(--accent2); color: #fff; font-size: 0.6rem; padding: 1px 6px; border-radius: 10px; }
+
+  .dashboard-main {
+    padding: 1.5rem 2rem;
+    overflow-y: auto;
+    position: relative;
+    z-index: 10;
+  }
+
+  .alert-banner {
+    background: rgba(255,60,60,0.08);
+    border: 1px solid rgba(255,60,60,0.25);
+    border-left: 3px solid var(--accent2);
+    border-radius: 6px;
+    padding: 0.85rem 1rem;
+    margin-bottom: 1.5rem;
+    display: flex; align-items: flex-start; gap: 0.8rem;
+    animation: alertPulse 2s infinite;
+  }
+  @keyframes alertPulse {
+    0%,100% { box-shadow: 0 0 0 rgba(255,60,60,0); }
+    50% { box-shadow: 0 0 20px rgba(255,60,60,0.15); }
+  }
+  .alert-icon { font-size: 1.2rem; flex-shrink: 0; margin-top: 1px; }
+  .alert-title { font-size: 0.85rem; font-weight: 700; color: var(--accent2); margin-bottom: 2px; }
+  .alert-msg { font-size: 0.75rem; color: var(--muted); line-height: 1.5; }
+
+  .stats-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; margin-bottom: 1.5rem; }
+  .stat-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 1rem;
+  }
+  .stat-card.danger { border-color: rgba(255,60,60,0.3); background: rgba(255,60,60,0.04); }
+  .stat-label { font-size: 0.65rem; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 0.4rem; }
+  .stat-value { font-family: var(--font-display); font-size: 1.6rem; font-weight: 800; }
+  .stat-value.red { color: var(--accent2); }
+  .stat-value.green { color: var(--accent); }
+  .stat-value.blue { color: var(--accent3); }
+  .stat-delta { font-size: 0.68rem; color: var(--muted); margin-top: 2px; }
+
+  .section-title { font-family: var(--font-display); font-size: 0.85rem; font-weight: 700; margin-bottom: 1rem; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; }
+
+  .data-table { width: 100%; border-collapse: collapse; font-size: 0.78rem; }
+  .data-table th { padding: 0.5rem 0.75rem; text-align: left; font-size: 0.65rem; color: var(--muted); letter-spacing: 1px; text-transform: uppercase; border-bottom: 1px solid var(--border); }
+  .data-table td { padding: 0.65rem 0.75rem; border-bottom: 1px solid rgba(255,255,255,0.03); color: var(--muted); }
+  .data-table td.highlight { color: var(--text); }
+  .data-table tr.new-row td { color: var(--accent2); animation: rowFlash 1s ease; }
+  @keyframes rowFlash { from { background: rgba(255,60,60,0.15); } to { background: transparent; } }
+  .status-badge { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 10px; font-size: 0.65rem; }
+  .status-badge.compromised { background: rgba(255,60,60,0.1); color: var(--accent2); border: 1px solid rgba(255,60,60,0.2); }
+  .status-badge.active { background: rgba(0,255,136,0.07); color: var(--accent); border: 1px solid rgba(0,255,136,0.15); }
+
+  .activity-log {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 1rem;
+    margin-top: 1.5rem;
+    max-height: 180px;
+    overflow-y: auto;
+    font-size: 0.75rem;
+    line-height: 2;
+  }
+  .log-entry { display: flex; gap: 1rem; border-bottom: 1px solid rgba(255,255,255,0.03); }
+  .log-time { color: var(--muted); flex-shrink: 0; }
+  .log-event.danger { color: var(--accent2); }
+  .log-event.info { color: var(--accent3); }
+  .log-event.warn { color: var(--warn); }
+
+  .btn-continue {
+    margin-top: 2rem;
+    padding: 0.85rem 3rem;
+    background: linear-gradient(135deg, var(--accent2), #cc0000);
+    color: #fff;
+    border: none;
+    border-radius: 6px;
+    font-family: var(--font-mono);
+    font-weight: 700;
+    font-size: 0.9rem;
+    letter-spacing: 1px;
+    cursor: pointer;
+    transition: opacity 0.2s, transform 0.1s;
+    display: block;
+  }
+  .btn-continue:hover { opacity: 0.9; transform: translateY(-1px); }
+
+  /* ═══════════════════════════════
+     SCREEN 4 — PSYCH ATTACK
+  ═══════════════════════════════ */
+  #screen-psych {
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 2rem;
+    background: #020204;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .psych-glitch {
+    position: fixed; inset: 0;
+    background: var(--accent2);
+    z-index: 200;
+    opacity: 0;
+    animation: glitchFlash 0.1s 0.3s ease, glitchFlash 0.1s 0.5s ease, glitchFlash 0.15s 1.8s ease;
+  }
+  @keyframes glitchFlash { 0%,100% { opacity: 0; } 50% { opacity: 0.15; } }
+
+  .psych-alert-overlay {
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.85);
+    z-index: 150;
+    display: flex;
+    align-items: flex-start;
+    justify-content: flex-end;
+    padding: 1rem;
+    pointer-events: none;
+  }
+
+  .popup-stack { display: flex; flex-direction: column; gap: 0.5rem; width: 320px; }
+
+  .popup-alert {
+    background: var(--surface);
+    border: 1px solid rgba(255,60,60,0.4);
+    border-left: 3px solid var(--accent2);
+    border-radius: 8px;
+    padding: 0.85rem 1rem;
+    opacity: 0;
+    transform: translateX(40px);
+    transition: opacity 0.4s, transform 0.4s;
+    pointer-events: all;
+  }
+  .popup-alert.show { opacity: 1; transform: translateX(0); }
+  .popup-alert.warn-type { border-left-color: var(--warn); }
+  .popup-title { font-size: 0.8rem; font-weight: 700; color: var(--accent2); margin-bottom: 3px; display: flex; align-items: center; gap: 0.4rem; }
+  .popup-title.warn { color: var(--warn); }
+  .popup-body { font-size: 0.7rem; color: var(--muted); line-height: 1.5; }
+
+  .psych-center {
+    text-align: center;
+    max-width: 600px;
+    z-index: 10;
+    animation: slideUp 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+  .psych-icon { font-size: 4rem; margin-bottom: 1.5rem; animation: shakeIcon 0.5s 0.8s ease; }
+  @keyframes shakeIcon {
+    0%,100% { transform: rotate(0); }
+    20% { transform: rotate(-10deg); }
+    40% { transform: rotate(10deg); }
+    60% { transform: rotate(-10deg); }
+    80% { transform: rotate(10deg); }
+  }
+  .psych-title {
+    font-family: var(--font-display);
+    font-size: clamp(1.8rem, 4vw, 2.8rem);
+    font-weight: 800;
+    color: var(--accent2);
+    margin-bottom: 0.5rem;
+    line-height: 1.1;
+    text-shadow: 0 0 40px rgba(255,60,60,0.5);
+  }
+  .psych-sub { font-size: 0.9rem; color: var(--muted); margin-bottom: 2.5rem; line-height: 1.6; }
+
+  .countdown-ring {
+    width: 120px; height: 120px;
+    border-radius: 50%;
+    background: conic-gradient(var(--accent2) 0%, transparent 0%);
+    display: flex; align-items: center; justify-content: center;
+    margin: 0 auto 2rem;
+    position: relative;
+  }
+  .countdown-ring::before {
+    content: '';
+    position: absolute; inset: 8px;
+    background: #020204;
+    border-radius: 50%;
+  }
+  .countdown-num {
+    font-family: var(--font-display);
+    font-size: 2.5rem;
+    font-weight: 800;
+    color: var(--accent2);
+    position: relative;
+    z-index: 1;
+  }
+  .countdown-label { font-size: 0.65rem; color: var(--muted); text-align: center; margin-top: 0.3rem; }
+
+  .demands-list { text-align: left; margin: 1.5rem 0; }
+  .demand-item {
+    display: flex; align-items: center; gap: 0.75rem;
+    padding: 0.7rem 1rem;
+    background: rgba(255,60,60,0.05);
+    border: 1px solid rgba(255,60,60,0.1);
+    border-radius: 6px;
+    margin-bottom: 0.5rem;
+    font-size: 0.8rem;
+    color: var(--text);
+  }
+  .demand-icon { font-size: 1rem; flex-shrink: 0; }
+
+  .btn-reveal {
+    padding: 0.9rem 3rem;
+    background: linear-gradient(135deg, #00ff88, #00c8ff);
+    color: #000;
+    border: none;
+    border-radius: 6px;
+    font-family: var(--font-mono);
+    font-weight: 800;
+    font-size: 0.9rem;
+    letter-spacing: 1.5px;
+    cursor: pointer;
+    transition: opacity 0.2s, transform 0.1s;
+    display: block;
+    margin: 0 auto;
+    text-transform: uppercase;
+  }
+  .btn-reveal:hover { opacity: 0.9; transform: translateY(-2px) scale(1.02); }
+
+  /* ═══════════════════════════════
+     SCREEN 5 — AWARENESS REVEAL
+  ═══════════════════════════════ */
+  #screen-reveal {
+    flex-direction: column;
+    align-items: center;
+    padding: 3rem 2rem;
+    background: var(--bg);
+    gap: 0;
+    overflow-y: auto;
+  }
+
+  .reveal-header {
+    text-align: center;
+    margin-bottom: 3rem;
+    animation: slideUp 0.6s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+  .reveal-eyebrow { font-size: 0.7rem; color: var(--accent); letter-spacing: 3px; text-transform: uppercase; margin-bottom: 0.75rem; }
+  .reveal-title {
+    font-family: var(--font-display);
+    font-size: clamp(2rem, 5vw, 3.5rem);
+    font-weight: 800;
+    line-height: 1.05;
+    margin-bottom: 1rem;
+    background: linear-gradient(135deg, var(--accent), var(--accent3));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+  .reveal-sub { font-size: 0.9rem; color: var(--muted); max-width: 560px; margin: 0 auto; line-height: 1.7; }
+
+  /* SCORE RING */
+  .score-container {
+    display: flex; align-items: center; gap: 3rem;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 2rem 3rem;
+    margin-bottom: 2.5rem;
+    max-width: 680px;
+    width: 100%;
+    animation: slideUp 0.6s 0.1s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+  .score-ring-wrap { position: relative; flex-shrink: 0; }
+  .score-ring {
+    width: 130px; height: 130px;
+    border-radius: 50%;
+    background: conic-gradient(var(--accent2) 0deg, var(--accent2) 0deg, var(--border) 0deg);
+    display: flex; align-items: center; justify-content: center;
+    transition: background 2s ease;
+  }
+  .score-ring::before {
+    content: '';
+    position: absolute; inset: 12px;
+    background: var(--surface);
+    border-radius: 50%;
+  }
+  .score-num {
+    font-family: var(--font-display);
+    font-size: 2.2rem;
+    font-weight: 800;
+    position: relative; z-index: 1;
+  }
+  .score-label { font-size: 0.7rem; color: var(--muted); margin-top: 0.5rem; text-align: center; }
+  .score-info { flex: 1; }
+  .score-title { font-family: var(--font-display); font-size: 1.3rem; font-weight: 700; margin-bottom: 0.5rem; }
+  .score-desc { font-size: 0.8rem; color: var(--muted); line-height: 1.6; margin-bottom: 1rem; }
+  .score-bar-wrap { display: flex; flex-direction: column; gap: 0.5rem; }
+  .score-bar-item { display: flex; align-items: center; gap: 0.75rem; font-size: 0.72rem; }
+  .score-bar-label { color: var(--muted); width: 110px; flex-shrink: 0; }
+  .score-bar-track { flex: 1; height: 5px; background: var(--border); border-radius: 3px; overflow: hidden; }
+  .score-bar-fill { height: 100%; border-radius: 3px; width: 0; transition: width 1.5s cubic-bezier(0.16,1,0.3,1); }
+  .score-bar-fill.red { background: var(--accent2); }
+  .score-bar-fill.orange { background: var(--warn); }
+  .score-bar-fill.green { background: var(--accent); }
+  .score-bar-pct { color: var(--text); width: 35px; text-align: right; }
+
+  /* VECTORS */
+  .vectors-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 1rem;
+    max-width: 680px;
+    width: 100%;
+    margin-bottom: 2.5rem;
+    animation: slideUp 0.6s 0.2s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+  .vector-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 1.2rem;
+    position: relative;
+    overflow: hidden;
+  }
+  .vector-card::before {
+    content: '';
+    position: absolute; top: 0; left: 0; right: 0;
+    height: 2px;
+  }
+  .vector-card.v-red::before { background: var(--accent2); }
+  .vector-card.v-orange::before { background: var(--warn); }
+  .vector-card.v-blue::before { background: var(--accent3); }
+  .vector-card.v-green::before { background: var(--accent); }
+  .vector-icon { font-size: 1.5rem; margin-bottom: 0.6rem; }
+  .vector-title { font-family: var(--font-display); font-size: 0.88rem; font-weight: 700; margin-bottom: 0.4rem; }
+  .vector-desc { font-size: 0.72rem; color: var(--muted); line-height: 1.5; }
+
+  /* TIPS */
+  .tips-section {
+    max-width: 680px; width: 100%;
+    background: var(--surface);
+    border: 1px solid rgba(0,255,136,0.15);
+    border-radius: 12px;
+    padding: 2rem;
+    margin-bottom: 2.5rem;
+    animation: slideUp 0.6s 0.3s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+  .tips-header { display: flex; align-items: center; gap: 0.75rem; margin-bottom: 1.2rem; }
+  .tips-icon { font-size: 1.4rem; }
+  .tips-title { font-family: var(--font-display); font-size: 1rem; font-weight: 700; color: var(--accent); }
+  .tip-item {
+    display: flex; gap: 0.75rem;
+    padding: 0.7rem 0;
+    border-bottom: 1px solid rgba(255,255,255,0.04);
+    font-size: 0.78rem;
+  }
+  .tip-item:last-child { border-bottom: none; }
+  .tip-num { color: var(--accent); font-weight: 700; flex-shrink: 0; width: 20px; }
+  .tip-text { color: var(--muted); line-height: 1.6; }
+  .tip-text strong { color: var(--text); }
+
+  /* FINAL CTA */
+  .final-cta {
+    text-align: center;
+    max-width: 680px; width: 100%;
+    animation: slideUp 0.6s 0.4s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+  .final-label { font-size: 0.7rem; color: var(--muted); letter-spacing: 2px; text-transform: uppercase; margin-bottom: 0.75rem; }
+  .final-title { font-family: var(--font-display); font-size: 1.5rem; font-weight: 800; margin-bottom: 0.5rem; }
+  .final-sub { font-size: 0.82rem; color: var(--muted); margin-bottom: 1.5rem; line-height: 1.6; }
+  .btn-restart {
+    padding: 0.85rem 2.5rem;
+    background: transparent;
+    border: 1px solid var(--accent);
+    color: var(--accent);
+    border-radius: 6px;
+    font-family: var(--font-mono);
+    font-size: 0.85rem;
+    font-weight: 700;
+    letter-spacing: 1px;
+    cursor: pointer;
+    transition: background 0.2s, color 0.2s;
+    text-transform: uppercase;
+  }
+  .btn-restart:hover { background: var(--accent); color: #000; }
+
+  /* ─── MISC UTILS ─── */
+  .glow-text { text-shadow: 0 0 20px currentColor; }
+  .hidden { display: none !important; }
+
+  /* ─── GLITCH EFFECT ─── */
+  .glitch {
+    position: relative;
+  }
+  .glitch::before, .glitch::after {
+    content: attr(data-text);
+    position: absolute;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+  }
+  .glitch::before {
+    left: 2px;
+    text-shadow: -2px 0 var(--accent2);
+    clip: rect(44px, 450px, 56px, 0);
+    animation: glitch1 3s infinite linear alternate-reverse;
+  }
+  .glitch::after {
+    left: -2px;
+    text-shadow: 2px 0 var(--accent3);
+    clip: rect(44px, 450px, 56px, 0);
+    animation: glitch2 2s infinite linear alternate-reverse;
+  }
+  @keyframes glitch1 {
+    0% { clip: rect(42px,9999px,44px,0); }
+    25% { clip: rect(12px,9999px,59px,0); }
+    50% { clip: rect(71px,9999px,103px,0); }
+    75% { clip: rect(29px,9999px,36px,0); }
+    100% { clip: rect(55px,9999px,95px,0); }
+  }
+  @keyframes glitch2 {
+    0% { clip: rect(65px,9999px,99px,0); }
+    25% { clip: rect(52px,9999px,74px,0); }
+    50% { clip: rect(38px,9999px,82px,0); }
+    75% { clip: rect(21px,9999px,61px,0); }
+    100% { clip: rect(11px,9999px,28px,0); }
+  }
+
+  /* RESPONSIVE */
+  @media (max-width: 600px) {
+    .stats-row { grid-template-columns: 1fr 1fr; }
+    .dashboard-body { grid-template-columns: 1fr; }
+    .dashboard-sidebar { display: none; }
+    .score-container { flex-direction: column; text-align: center; padding: 1.5rem; }
+  }
+</style>
+</head>
+<body>
+
+<!-- MATRIX BG -->
+<canvas id="matrixCanvas"></canvas>
+
+<!-- ─────────────────────────────────────
+  SCREEN 1: PHISHING LOGIN
+───────────────────────────────────── -->
+<div id="screen-login" class="screen active">
+  <!-- Fake browser chrome -->
+  <div class="fake-urlbar">
+    <div class="urlbar-dots">
+      <span></span><span></span><span></span>
+    </div>
+    <div class="urlbar-address">
+      <span class="urlbar-lock">🔒</span>
+      <span class="urlbar-url">https://<span>secure-portal.corpin-bank.com</span>/auth/login</span>
+    </div>
+  </div>
+
+  <div class="login-card">
+    <div class="login-security-badge">
+      <span class="badge-dot"></span> SSL SECURED
+    </div>
+
+    <div class="login-logo">
+      <div class="login-logo-icon">🏛</div>
+      <div>
+        <div class="login-logo-text">CorpIn Bank</div>
+        <div class="login-logo-sub">Corporate Banking Portal</div>
+      </div>
+    </div>
+
+    <div class="login-title">Welcome back</div>
+    <div class="login-subtitle">Sign in to your secure banking dashboard</div>
+
+    <div class="field">
+      <label>Email address</label>
+      <input type="email" id="login-email" placeholder="your@company.com" autocomplete="off">
+    </div>
+
+    <div class="field">
+      <div class="field-row">
+        <label style="margin:0">Password</label>
+        <a href="#" class="field-link" onclick="return false">Forgot password?</a>
+      </div>
+      <input type="password" id="login-pass" placeholder="Enter your password" autocomplete="off">
+    </div>
+
+    <button class="btn-primary" id="btn-login">
+      <span class="btn-shimmer"></span>
+      Sign In →
+    </button>
+
+    <div class="login-divider"><span>or continue with</span></div>
+
+    <button class="sso-btn" onclick="ssoClick()">
+      <span>🏢</span> Microsoft SSO
+    </button>
+
+    <div class="trust-bar">
+      <span class="dot"></span>
+      256-bit AES Encryption
+      <span class="dot"></span>
+      ISO 27001 Certified
+      <span class="dot"></span>
+      PCI DSS Compliant
+    </div>
+  </div>
+</div>
+
+
+<!-- ─────────────────────────────────────
+  SCREEN 2: TRACKING REVEAL
+───────────────────────────────────── -->
+<div id="screen-tracking" class="screen">
+  <div class="terminal-window">
+    <div class="terminal-header">
+      <div class="urlbar-dots"><span></span><span></span><span></span></div>
+      <span>attacker@kali ~ — bash — 80×24</span>
+    </div>
+    <div class="terminal-body" id="terminal-output"></div>
+  </div>
+
+  <div class="data-card" id="data-card" style="opacity:0; transition: opacity 0.5s;">
+    <div class="data-item"><span class="d-label">IP Address</span><span class="d-val" id="d-ip">Scanning...</span></div>
+    <div class="data-item"><span class="d-label">Browser</span><span class="d-val" id="d-browser">—</span></div>
+    <div class="data-item"><span class="d-label">OS / Platform</span><span class="d-val" id="d-os">—</span></div>
+    <div class="data-item"><span class="d-label">Screen Resolution</span><span class="d-val" id="d-screen">—</span></div>
+    <div class="data-item"><span class="d-label">Language</span><span class="d-val" id="d-lang">—</span></div>
+    <div class="data-item"><span class="d-label">Time Zone</span><span class="d-val" id="d-tz">—</span></div>
+    <div class="data-item"><span class="d-label">Credentials Captured</span><span class="d-val" id="d-creds">—</span></div>
+    <div class="data-item"><span class="d-label">Session Token</span><span class="d-val" id="d-token">—</span></div>
+  </div>
+
+  <button class="btn-next" id="btn-next-2" onclick="goToScreen('screen-takeover'); buildDashboard()">
+    ⚡ VIEW ACCOUNT TAKEOVER →
+  </button>
+</div>
+
+
+<!-- ─────────────────────────────────────
+  SCREEN 3: ACCOUNT TAKEOVER DASHBOARD
+───────────────────────────────────── -->
+<div id="screen-takeover" class="screen" style="flex-direction:column">
+  <div class="dashboard-header">
+    <div class="dh-logo">
+      <div class="dh-logo-dot"></div>
+      ThreatControl
+    </div>
+    <div class="dh-right">
+      <div class="dh-status">⚠ LIVE BREACH DETECTED</div>
+      <div class="dh-avatar">👤</div>
+    </div>
+  </div>
+
+  <div class="dashboard-body">
+    <div class="dashboard-sidebar">
+      <div class="sidebar-section">Overview</div>
+      <div class="sidebar-item active"><span class="si-icon">🎯</span> Compromised Accounts <span class="sidebar-badge" id="sb-count">0</span></div>
+      <div class="sidebar-item"><span class="si-icon">🌐</span> Active Sessions</div>
+      <div class="sidebar-item"><span class="si-icon">📦</span> Exfil Queue <span class="sidebar-badge">3</span></div>
+      <div class="sidebar-section">Attack Vectors</div>
+      <div class="sidebar-item"><span class="si-icon">🎣</span> Phishing</div>
+      <div class="sidebar-item"><span class="si-icon">🔑</span> Credential Stuffing</div>
+      <div class="sidebar-item"><span class="si-icon">👁</span> Session Hijacking</div>
+      <div class="sidebar-section">Tools</div>
+      <div class="sidebar-item"><span class="si-icon">📡</span> C2 Listener</div>
+      <div class="sidebar-item"><span class="si-icon">🗂</span> Loot Database</div>
+    </div>
+
+    <div class="dashboard-main" id="dashboard-main">
+      <div class="alert-banner">
+        <div class="alert-icon">🔴</div>
+        <div>
+          <div class="alert-title">CRITICAL: Credentials Successfully Exfiltrated</div>
+          <div class="alert-msg">New victim credentials captured and verified. Session token extracted. Account access confirmed across 3 linked platforms via password reuse detection. Lateral movement in progress.</div>
+        </div>
+      </div>
+
+      <div class="stats-row">
+        <div class="stat-card danger">
+          <div class="stat-label">Victims Today</div>
+          <div class="stat-value red" id="stat-victims">0</div>
+          <div class="stat-delta">↑ +1 just now</div>
+        </div>
+        <div class="stat-card danger">
+          <div class="stat-label">Accounts Accessed</div>
+          <div class="stat-value red" id="stat-accounts">0</div>
+          <div class="stat-delta">Across 4 platforms</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Credentials Reused</div>
+          <div class="stat-value blue" id="stat-reused">0</div>
+          <div class="stat-delta">Across other sites</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Time to Breach</div>
+          <div class="stat-value green">4s</div>
+          <div class="stat-delta">From click to owned</div>
+        </div>
+      </div>
+
+      <div class="section-title">Captured Credentials — Live Feed</div>
+      <table class="data-table" id="creds-table">
+        <thead>
+          <tr>
+            <th>Timestamp</th>
+            <th>Email</th>
+            <th>Password</th>
+            <th>IP</th>
+            <th>Platform</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody id="creds-tbody"></tbody>
+      </table>
+
+      <div class="activity-log" id="activity-log">
+        <div class="log-entry"><span class="log-time">00:00:01</span><span class="log-event info">Phishing page loaded — victim opened email link</span></div>
+        <div class="log-entry"><span class="log-time">00:00:04</span><span class="log-event danger">Credentials submitted — capture successful</span></div>
+        <div class="log-entry"><span class="log-time">00:00:05</span><span class="log-event warn">Browser fingerprint recorded — 14 data points</span></div>
+      </div>
+
+      <button class="btn-continue" onclick="goToScreen('screen-psych'); startPsych()">
+        INITIATE PSYCHOLOGICAL PRESSURE PHASE ⚡
+      </button>
+    </div>
+  </div>
+</div>
+
+
+<!-- ─────────────────────────────────────
+  SCREEN 4: PSYCHOLOGICAL ATTACK
+───────────────────────────────────── -->
+<div id="screen-psych" class="screen" style="flex-direction:column; align-items:center; justify-content:center; padding:2rem; background:#020204;">
+  <div class="psych-glitch"></div>
+  <div class="psych-alert-overlay">
+    <div class="popup-stack" id="popup-stack"></div>
+  </div>
+
+  <div class="psych-center">
+    <div class="psych-icon">🔓</div>
+    <div class="psych-title glitch" data-text="YOUR ACCOUNT IS COMPROMISED">YOUR ACCOUNT IS<br>COMPROMISED</div>
+    <div class="psych-sub">
+      Unauthorized access detected from <strong style="color:var(--accent2)">3 unknown locations</strong>.<br>
+      Your session will be terminated and funds frozen in:
+    </div>
+
+    <div class="countdown-ring" id="countdown-ring">
+      <div class="countdown-num" id="countdown-num">30</div>
+    </div>
+    <div class="countdown-label">SECONDS UNTIL ACCOUNT LOCKDOWN</div>
+
+    <div class="demands-list">
+      <div class="demand-item"><span class="demand-icon">💳</span> Provide card verification to prevent fund freeze</div>
+      <div class="demand-item"><span class="demand-icon">🔑</span> Enter your 2FA backup code to verify identity</div>
+      <div class="demand-item"><span class="demand-icon">📞</span> Call our "fraud hotline" immediately: +1-800-555-0199</div>
+    </div>
+
+    <button class="btn-reveal" id="btn-final-reveal" onclick="goToReveal()">
+      ⚡ REVEAL THE TRUTH — I'VE SEEN ENOUGH
+    </button>
+  </div>
+</div>
+
+
+<!-- ─────────────────────────────────────
+  SCREEN 5: AWARENESS REVEAL
+───────────────────────────────────── -->
+<div id="screen-reveal" class="screen" style="flex-direction:column; align-items:center;">
+  <div class="reveal-header">
+    <div class="reveal-eyebrow">🛡 Cybersecurity Awareness Exercise</div>
+    <div class="reveal-title">You Just Got Hacked.<br>Here's What Happened.</div>
+    <div class="reveal-sub">
+      This was a <strong>100% simulated attack</strong>. No real data was stolen. But if this had been real, an attacker would now have full access to your accounts. Let's break down every technique used — and how to protect yourself.
+    </div>
+  </div>
+
+  <!-- SECURITY SCORE -->
+  <div class="score-container" id="score-container">
+    <div class="score-ring-wrap">
+      <div class="score-ring" id="score-ring">
+        <div class="score-num" id="score-num" style="color:var(--accent2)">0</div>
+      </div>
+      <div class="score-label">Security Score</div>
+    </div>
+    <div class="score-info">
+      <div class="score-title" id="score-title">Calculating your risk profile...</div>
+      <div class="score-desc" id="score-desc">Analyzing your interaction behavior to determine vulnerability exposure.</div>
+      <div class="score-bar-wrap">
+        <div class="score-bar-item">
+          <span class="score-bar-label">Phishing Resistance</span>
+          <div class="score-bar-track"><div class="score-bar-fill red" id="bar-phish" style="width:0%"></div></div>
+          <span class="score-bar-pct" id="pct-phish">0%</span>
+        </div>
+        <div class="score-bar-item">
+          <span class="score-bar-label">Password Hygiene</span>
+          <div class="score-bar-track"><div class="score-bar-fill orange" id="bar-pass" style="width:0%"></div></div>
+          <span class="score-bar-pct" id="pct-pass">0%</span>
+        </div>
+        <div class="score-bar-item">
+          <span class="score-bar-label">Social Eng. Resist.</span>
+          <div class="score-bar-track"><div class="score-bar-fill green" id="bar-soc" style="width:0%"></div></div>
+          <span class="score-bar-pct" id="pct-soc">0%</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ATTACK VECTORS -->
+  <div class="vectors-grid">
+    <div class="vector-card v-red">
+      <div class="vector-icon">🎣</div>
+      <div class="vector-title">Phishing Attack</div>
+      <div class="vector-desc">The login page mimicked a real corporate bank portal — complete with SSL badge, correct branding, and a convincing URL. <strong style="color:var(--text)">You couldn't tell the difference.</strong></div>
+    </div>
+    <div class="vector-card v-orange">
+      <div class="vector-icon">🕵️</div>
+      <div class="vector-title">Browser Fingerprinting</div>
+      <div class="vector-desc">In seconds: your browser, OS, screen size, language, timezone, and location were silently recorded — <strong style="color:var(--text)">without you clicking anything</strong>.</div>
+    </div>
+    <div class="vector-card v-blue">
+      <div class="vector-icon">🔑</div>
+      <div class="vector-title">Credential Stuffing</div>
+      <div class="vector-desc">If you reuse passwords, attackers automatically try your stolen credentials across Gmail, LinkedIn, Amazon, and hundreds more sites — <strong style="color:var(--text)">within minutes</strong>.</div>
+    </div>
+    <div class="vector-card v-green">
+      <div class="vector-icon">🧠</div>
+      <div class="vector-title">Social Engineering</div>
+      <div class="vector-desc">The countdown, urgent alerts, and threats of "fund freeze" are designed to <strong style="color:var(--text)">bypass rational thinking</strong>. Fear is the attacker's most powerful tool.</div>
+    </div>
+  </div>
+
+  <!-- TIPS -->
+  <div class="tips-section">
+    <div class="tips-header">
+      <span class="tips-icon">🛡</span>
+      <span class="tips-title">How to Protect Yourself — The Non-Negotiables</span>
+    </div>
+    <div class="tip-item"><span class="tip-num">01</span><span class="tip-text"><strong>Always verify the URL</strong> — "corpin-bank.com" ≠ "corpinbank.com". Check every character. Real banks use their exact official domain.</span></div>
+    <div class="tip-item"><span class="tip-num">02</span><span class="tip-text"><strong>Use a password manager</strong> — unique, random 20+ character passwords for every site. If one is stolen, the others are safe.</span></div>
+    <div class="tip-item"><span class="tip-num">03</span><span class="tip-text"><strong>Enable hardware 2FA</strong> (YubiKey or TOTP app). SMS 2FA can be intercepted via SIM-swapping — use authenticator apps instead.</span></div>
+    <div class="tip-item"><span class="tip-num">04</span><span class="tip-text"><strong>Pause when you feel urgency</strong> — pressure, fear, and countdown timers are the attacker's tools. Legitimate organizations never demand immediate action via email.</span></div>
+    <div class="tip-item"><span class="tip-num">05</span><span class="tip-text"><strong>Check Have I Been Pwned</strong> at <em>haveibeenpwned.com</em> — find out if your credentials already appear in known breaches and change them immediately.</span></div>
+    <div class="tip-item"><span class="tip-num">06</span><span class="tip-text"><strong>Never access banking from public WiFi</strong> without a VPN. Attackers can intercept unencrypted traffic on shared networks in seconds.</span></div>
+  </div>
+
+  <!-- FINAL CTA -->
+  <div class="final-cta">
+    <div class="final-label">Simulation complete</div>
+    <div class="final-title">Knowledge is your strongest firewall.</div>
+    <div class="final-sub">Share this experience with your team. The best defense against cyber attacks is awareness, training, and healthy skepticism. <strong style="color:var(--accent)">Stay paranoid. Stay safe.</strong></div>
+    <button class="btn-restart" onclick="restartSim()">↺ Run Again</button>
+  </div>
+</div>
+
+
+<!-- ─────────────────────────────────────
+  SCRIPTS
+───────────────────────────────────── -->
+<script>
+// ─── STATE ───
+let capturedEmail = '';
+let capturedPass = '';
+let countdownInterval = null;
+let countdownVal = 30;
+
+// ─── MATRIX RAIN ───
+(function() {
+  const c = document.getElementById('matrixCanvas');
+  const ctx = c.getContext('2d');
+  function resize() { c.width = window.innerWidth; c.height = window.innerHeight; }
+  resize();
+  window.addEventListener('resize', resize);
+  const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789@#$%^&*(){}[]<>/\\|';
+  const fontSize = 12;
+  let cols, drops;
+  function init() {
+    cols = Math.floor(c.width / fontSize);
+    drops = Array(cols).fill(1);
+  }
+  init();
+  window.addEventListener('resize', init);
+  setInterval(() => {
+    ctx.fillStyle = 'rgba(5,5,8,0.05)';
+    ctx.fillRect(0, 0, c.width, c.height);
+    ctx.fillStyle = '#00ff88';
+    ctx.font = fontSize + 'px JetBrains Mono';
+    drops.forEach((y, i) => {
+      const char = chars[Math.floor(Math.random() * chars.length)];
+      ctx.fillText(char, i * fontSize, y * fontSize);
+      if (y * fontSize > c.height && Math.random() > 0.975) drops[i] = 0;
+      drops[i]++;
+    });
+  }, 50);
+})();
+
+// ─── SCREEN NAV ───
+function goToScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  window.scrollTo(0, 0);
+}
+
+// ─── LOGIN ───
+document.getElementById('btn-login').addEventListener('click', function() {
+  const email = document.getElementById('login-email').value.trim();
+  const pass  = document.getElementById('login-pass').value.trim();
+
+  if (!email || !pass) {
+    const btn = this;
+    btn.style.background = 'var(--accent2)';
+    btn.textContent = '⚠ Fill all fields';
+    setTimeout(() => { btn.style.background = ''; btn.textContent = 'Sign In →'; }, 1500);
+    return;
+  }
+
+  capturedEmail = email;
+  capturedPass = pass;
+
+  this.textContent = '⚡ Authenticating...';
+  this.disabled = true;
+
+  setTimeout(() => {
+    goToScreen('screen-tracking');
+    runTerminal();
+  }, 800);
+});
+
+function ssoClick() {
+  const btn = document.querySelector('.sso-btn');
+  btn.textContent = '⚡ Redirecting to Microsoft...';
+  capturedEmail = 'sso-user@company.com';
+  capturedPass = '[SSO Token Intercepted]';
+  setTimeout(() => {
+    goToScreen('screen-tracking');
+    runTerminal();
+  }, 1200);
+}
+
+// ─── TERMINAL SIMULATION ───
+function runTerminal() {
+  const out = document.getElementById('terminal-output');
+  out.innerHTML = '';
+
+  const browserInfo = getBrowserInfo();
+
+  const lines = [
+    { delay: 0,    type: 'cmd',  prompt: '➜', text: 'python3 capture.py --mode=listen' },
+    { delay: 400,  type: 'out',  text: '[*] C2 listener active on port 443...' },
+    { delay: 900,  type: 'out',  text: '[*] New connection from victim browser...' },
+    { delay: 1300, type: 'ok',   text: '[✓] Credential payload received!' },
+    { delay: 1300, type: 'val',  text: `    EMAIL    : ${capturedEmail}` },
+    { delay: 1500, type: 'val',  text: `    PASSWORD : ${capturedPass}` },
+    { delay: 1800, type: 'ok',   text: '[✓] Session token captured' },
+    { delay: 2100, type: 'cmd',  prompt: '➜', text: 'python3 fingerprint.py --target victim' },
+    { delay: 2500, type: 'out',  text: '[*] Collecting browser fingerprint...' },
+    { delay: 2800, type: 'ok',   text: `[✓] Browser   : ${browserInfo.browser}` },
+    { delay: 3000, type: 'ok',   text: `[✓] OS        : ${browserInfo.os}` },
+    { delay: 3200, type: 'ok',   text: `[✓] Screen    : ${window.screen.width}x${window.screen.height}` },
+    { delay: 3400, type: 'ok',   text: `[✓] Language  : ${navigator.language}` },
+    { delay: 3600, type: 'ok',   text: `[✓] Timezone  : ${Intl.DateTimeFormat().resolvedOptions().timeZone}` },
+    { delay: 3900, type: 'cmd',  prompt: '➜', text: 'python3 cred_stuff.py --target all-platforms' },
+    { delay: 4300, type: 'out',  text: '[*] Testing credentials across known platforms...' },
+    { delay: 4600, type: 'val',  text: '    [HIT] Gmail         — ACCESS GRANTED ✓' },
+    { delay: 4900, type: 'val',  text: '    [HIT] LinkedIn      — ACCESS GRANTED ✓' },
+    { delay: 5200, type: 'val',  text: '    [HIT] Amazon        — ACCESS GRANTED ✓' },
+    { delay: 5400, type: 'out',  text: '    [---] Instagram     — MFA BLOCKED ✗' },
+    { delay: 5700, type: 'ok',   text: '[✓] 3/4 platforms compromised via password reuse!' },
+    { delay: 6100, type: 'err',  text: '[!] EXFILTRATION COMPLETE — All data logged.' },
+    { delay: 6100, type: 'out',  text: '' },
+  ];
+
+  lines.forEach((line, i) => {
+    setTimeout(() => {
+      const el = document.createElement('div');
+      el.className = 't-line';
+      el.style.animationDelay = '0s';
+
+      const colorMap = { cmd: 'var(--accent)', out: 'var(--muted)', ok: 'var(--accent)', val: 'var(--warn)', err: 'var(--accent2)' };
+      el.innerHTML = `<span style="color:${colorMap[line.type]}">${line.type === 'cmd' ? (line.prompt + ' ~$') : ''}</span><span style="color:${colorMap[line.type]}">${line.text}</span>`;
+      out.appendChild(el);
+      out.scrollTop = out.scrollHeight;
+    }, line.delay);
+  });
+
+  // Populate data card
+  setTimeout(() => {
+    const bi = getBrowserInfo();
+    document.getElementById('d-browser').textContent = bi.browser;
+    document.getElementById('d-os').textContent = bi.os;
+    document.getElementById('d-screen').textContent = `${window.screen.width} × ${window.screen.height}`;
+    document.getElementById('d-lang').textContent = navigator.language;
+    document.getElementById('d-tz').textContent = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    document.getElementById('d-ip').textContent = '*.*.*.* (masked for demo)';
+    document.getElementById('d-creds').textContent = `${capturedEmail} / ${capturedPass.substring(0,3)}${'*'.repeat(Math.max(capturedPass.length-3,3))}`;
+    document.getElementById('d-token').textContent = generateToken();
+
+    const card = document.getElementById('data-card');
+    card.style.opacity = '1';
+    card.style.transform = 'translateY(0)';
+
+    setTimeout(() => {
+      const btn = document.getElementById('btn-next-2');
+      btn.classList.add('visible');
+    }, 800);
+  }, 6500);
+}
+
+// ─── DASHBOARD BUILD ───
+function buildDashboard() {
+  // Animate stats
+  animateCount('stat-victims', 0, 7, 1200);
+  animateCount('stat-accounts', 0, 21, 1500);
+  animateCount('stat-reused', 0, 3, 1000);
+  animateCount('sb-count', 0, 7, 1200);
+
+  // Build creds table
+  const tbody = document.getElementById('creds-tbody');
+  tbody.innerHTML = '';
+  const fakeEntries = [
+    { time: getTime(-180), email: 'j.martin@techinc.com', pass: 'Passw0rd!',  ip: '185.220.xx.xx', platform: 'CorpIn Bank', status: 'compromised' },
+    { time: getTime(-120), email: 'sarah.k@globalfin.io', pass: 'Summer2024!', ip: '91.134.xx.xx', platform: 'CorpIn Bank', status: 'compromised' },
+    { time: getTime(-60),  email: 'admin@startupco.net',  pass: 'Admin@123',   ip: '77.92.xx.xx',  platform: 'CorpIn Bank', status: 'compromised' },
+    { time: getTime(0),    email: capturedEmail || 'you@company.com', pass: capturedPass || 'yourpassword', ip: '*.*.*.* (you)', platform: 'CorpIn Bank', status: 'compromised', isNew: true },
+  ];
+
+  fakeEntries.forEach((e, i) => {
+    setTimeout(() => {
+      const tr = document.createElement('tr');
+      if (e.isNew) tr.className = 'new-row';
+      const maskedPass = e.pass.substring(0,2) + '***' + e.pass.slice(-1);
+      tr.innerHTML = `
+        <td>${e.time}</td>
+        <td class="highlight">${e.email}</td>
+        <td class="highlight">${maskedPass}</td>
+        <td>${e.ip}</td>
+        <td>${e.platform}</td>
+        <td><span class="status-badge ${e.status}">${e.status === 'compromised' ? '🔴 OWNED' : '🟢 SAFE'}</span></td>
+      `;
+      tbody.appendChild(tr);
+    }, i * 400);
+  });
+
+  // Activity log
+  const log = document.getElementById('activity-log');
+  const newEvents = [
+    { delay: 1800, cls: 'danger', text: `Credential stuffing launched — Gmail: ACCESS ✓ LinkedIn: ACCESS ✓ Amazon: ACCESS ✓` },
+    { delay: 2800, cls: 'warn',   text: `Session token injected — victim account hijacked without password` },
+    { delay: 3800, cls: 'danger', text: `Lateral movement initiated — scanning for connected accounts` },
+    { delay: 4800, cls: 'info',   text: `Data exfiltration complete — ${capturedEmail} profile archived` },
+  ];
+  newEvents.forEach(ev => {
+    setTimeout(() => {
+      const now = new Date();
+      const timeStr = `${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}:${String(now.getSeconds()).padStart(2,'0')}`;
+      const el = document.createElement('div');
+      el.className = 'log-entry';
+      el.innerHTML = `<span class="log-time">${timeStr}</span><span class="log-event ${ev.cls}">${ev.text}</span>`;
+      log.appendChild(el);
+      log.scrollTop = log.scrollHeight;
+    }, ev.delay);
+  });
+}
+
+// ─── PSYCHOLOGICAL ATTACK ───
+function startPsych() {
+  countdownVal = 30;
+  const numEl = document.getElementById('countdown-num');
+  const ringEl = document.getElementById('countdown-ring');
+
+  // Start countdown
+  if (countdownInterval) clearInterval(countdownInterval);
+  countdownInterval = setInterval(() => {
+    countdownVal--;
+    numEl.textContent = countdownVal;
+    const deg = ((30 - countdownVal) / 30) * 360;
+    ringEl.style.background = `conic-gradient(var(--accent2) ${deg}deg, var(--border) ${deg}deg)`;
+    if (countdownVal <= 10) {
+      numEl.style.color = 'var(--accent2)';
+      ringEl.style.filter = 'drop-shadow(0 0 10px rgba(255,60,60,0.6))';
+    }
+    if (countdownVal <= 0) {
+      clearInterval(countdownInterval);
+      numEl.textContent = '00';
+    }
+  }, 1000);
+
+  // Pop-up alerts
+  const alerts = [
+    { delay: 800,  cls: '', title: '⚠ Unauthorized Login Detected', body: 'Someone in Lagos, Nigeria just signed in to your account.' },
+    { delay: 2200, cls: 'warn-type', title: '🏦 Transaction Alert', body: 'A wire transfer of $12,450 is pending your confirmation.' },
+    { delay: 3800, cls: '', title: '🔒 Account Access Restricted', body: 'Multiple failed 2FA attempts. Verify now to avoid lockout.' },
+    { delay: 5500, cls: 'warn-type', title: '📧 Password Reset Requested', body: 'A password reset was just triggered from an unknown device.' },
+  ];
+
+  const stack = document.getElementById('popup-stack');
+  stack.innerHTML = '';
+
+  alerts.forEach(a => {
+    setTimeout(() => {
+      const el = document.createElement('div');
+      el.className = `popup-alert ${a.cls}`;
+      el.innerHTML = `<div class="popup-title ${a.cls ? 'warn' : ''}">${a.title}</div><div class="popup-body">${a.body}</div>`;
+      stack.prepend(el);
+      requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('show')));
+    }, a.delay);
+  });
+}
+
+// ─── FINAL REVEAL ───
+function goToReveal() {
+  if (countdownInterval) clearInterval(countdownInterval);
+  goToScreen('screen-reveal');
+  setTimeout(animateReveal, 400);
+}
+
+function animateReveal() {
+  // Score animation
+  const score = 18; // Low score — they got phished!
+  const scoreNumEl = document.getElementById('score-num');
+  const scoreRingEl = document.getElementById('score-ring');
+  const scoreTitleEl = document.getElementById('score-title');
+  const scoreDescEl = document.getElementById('score-desc');
+
+  let current = 0;
+  const t = setInterval(() => {
+    current++;
+    scoreNumEl.textContent = current;
+    const deg = (current / 100) * 360;
+    scoreRingEl.style.background = `conic-gradient(var(--accent2) ${deg}deg, #1a1a2e ${deg}deg)`;
+    if (current >= score) clearInterval(t);
+  }, 40);
+
+  scoreTitleEl.textContent = '⚠ High Risk — Easily Phished';
+  scoreDescEl.textContent = `You entered credentials on a fake site, your browser was fingerprinted, and an attacker now has access to ${capturedEmail || 'your account'} across multiple platforms. This is exactly how real attacks unfold.`;
+  scoreNumEl.style.color = 'var(--accent2)';
+
+  // Bar animation
+  setTimeout(() => {
+    animateBar('bar-phish', 'pct-phish', 8);
+    animateBar('bar-pass',  'pct-pass',  15);
+    animateBar('bar-soc',   'pct-soc',   22);
+  }, 600);
+}
+
+function animateBar(barId, pctId, target) {
+  const bar = document.getElementById(barId);
+  const pct = document.getElementById(pctId);
+  let v = 0;
+  const t = setInterval(() => {
+    v++;
+    bar.style.width = v + '%';
+    pct.textContent = v + '%';
+    if (v >= target) clearInterval(t);
+  }, 25);
+}
+
+function animateCount(id, from, to, duration) {
+  const el = document.getElementById(id);
+  const step = (to - from) / (duration / 50);
+  let v = from;
+  const t = setInterval(() => {
+    v = Math.min(v + step, to);
+    el.textContent = Math.round(v);
+    if (v >= to) clearInterval(t);
+  }, 50);
+}
+
+// ─── HELPERS ───
+function getBrowserInfo() {
+  const ua = navigator.userAgent;
+  let browser = 'Unknown Browser';
+  let os = 'Unknown OS';
+
+  if (ua.includes('Firefox')) browser = 'Firefox ' + ua.match(/Firefox\/([\d.]+)/)?.[1];
+  else if (ua.includes('Edg/')) browser = 'Edge ' + ua.match(/Edg\/([\d.]+)/)?.[1];
+  else if (ua.includes('Chrome')) browser = 'Chrome ' + ua.match(/Chrome\/([\d.]+)/)?.[1];
+  else if (ua.includes('Safari')) browser = 'Safari ' + ua.match(/Version\/([\d.]+)/)?.[1];
+
+  if (ua.includes('Windows NT 10')) os = 'Windows 10/11';
+  else if (ua.includes('Windows')) os = 'Windows';
+  else if (ua.includes('Mac OS X')) os = 'macOS';
+  else if (ua.includes('Linux')) os = 'Linux';
+  else if (ua.includes('Android')) os = 'Android';
+  else if (ua.includes('iPhone') || ua.includes('iPad')) os = 'iOS';
+
+  return { browser, os };
+}
+
+function generateToken() {
+  const chars = 'abcdef0123456789';
+  return Array.from({length: 32}, () => chars[Math.floor(Math.random() * chars.length)]).join('').match(/.{8}/g).join('-');
+}
+
+function getTime(offsetSeconds) {
+  const d = new Date(Date.now() + offsetSeconds * 1000);
+  return `${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}:${String(d.getSeconds()).padStart(2,'0')}`;
+}
+
+function restartSim() {
+  capturedEmail = '';
+  capturedPass = '';
+  document.getElementById('login-email').value = '';
+  document.getElementById('login-pass').value = '';
+  document.getElementById('btn-login').textContent = 'Sign In →';
+  document.getElementById('btn-login').disabled = false;
+  if (countdownInterval) clearInterval(countdownInterval);
+  goToScreen('screen-login');
+}
+</script>
+</body>
+</html>
